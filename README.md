@@ -3,7 +3,8 @@
     python -m venv .venv
     # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
     python main.py                 # run
-    python -m unittest -v          # run the 9 verification tests
+    python -m unittest -v          # run the verification tests
+    python gui.py                  # open the Tkinter window
 
 Outputs are written to `output/` (afrm_results.csv, afrm_log.txt).
 
