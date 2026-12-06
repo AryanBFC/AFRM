@@ -3,6 +3,8 @@
 Units: fuel in kg, distance in km, speed in km/h, time in hours.
 """
 
+VERSION = "1.1.0"
+
 # Simulated aircraft
 FUEL_CAPACITY_KG = 6000
 CRUISE_TAS_KPH = 800
