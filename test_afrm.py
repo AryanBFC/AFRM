@@ -14,6 +14,7 @@ import data_generator
 import fuel_calc
 import main
 import validator
+import form_controller
 
 REF = {"flight_id": "T1", "origin": "EGLL", "destination": "EGCC", "distance_km": 1000,
        "alternate_km": 100, "tas_kph": 800, "wind_kph": 0, "burn_rate_kgph": 1800,
@@ -91,6 +92,53 @@ class TestAFRM(unittest.TestCase):
         self.assertTrue(validator.validate_flight(dict(REF, fuel_onboard_kg="abc")))
         self.assertTrue(validator.validate_flight(dict(REF, fuel_onboard_kg=True)))
 
+GOOD_FORM = {"distance_km": "1000", "alternate_km": "100", "tas_kph": "800",
+             "wind_kph": "0", "burn_rate_kgph": "1800", "fuel_onboard_kg": "4000"}
+
+
+def form(**changes):
+    return form_controller.assess_form(dict(GOOD_FORM, **changes))
+
+
+class TestFormController(unittest.TestCase):
+    def test_reference_flight_matches_terminal_pipeline(self):
+        result, errors = form()
+        self.assertIsNone(errors)
+        self.assertEqual(result["required_kg"], 3503)
+        self.assertEqual(result["margin_kg"], 497)
+        self.assertEqual(result["status"], status_for(4000))
+
+    def test_empty_field_names_the_field(self):
+        result, errors = form(distance_km="")
+        self.assertIsNone(result)
+        self.assertIn("Distance", errors[0])
+
+    def test_non_numbers_rejected(self):
+        for bad in ("abc", "12,5", "nan", "inf", "1e308", "1_000", "--5"):
+            result, errors = form(fuel_onboard_kg=bad)
+            self.assertIsNone(result, bad)
+            self.assertTrue(errors, bad)
+
+    def test_huge_number_rejected(self):
+        result, errors = form(fuel_onboard_kg="9" * 400)   # parses to infinity
+        self.assertIsNone(result)
+
+    def test_boundaries_match_validator(self):
+        for text, ok in (("49", False), ("50", True), ("3000", True), ("3001", False)):
+            self.assertEqual(form(distance_km=text)[1] is None, ok, text)
+        for text, ok in (("6000", True), ("6001", False), ("-1", False)):
+            self.assertEqual(form(fuel_onboard_kg=text)[1] is None, ok, text)
+
+    def test_whitespace_is_trimmed(self):
+        self.assertIsNone(form(distance_km="  1000  ")[1])
+
+    def test_same_inputs_give_same_result(self):
+        self.assertEqual(form(), form())
+
+    def test_all_three_statuses_reachable(self):
+        self.assertEqual(form(fuel_onboard_kg="4000")[0]["status"], "SUFFICIENT")
+        self.assertEqual(form(fuel_onboard_kg="3600")[0]["status"], "MARGINAL")
+        self.assertEqual(form(fuel_onboard_kg="3400")[0]["status"], "INSUFFICIENT")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
